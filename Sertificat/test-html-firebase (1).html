@@ -1,0 +1,387 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="claude:search" content="Интерактивный тест на русском языке по основам HTML и базе данных Firebase Firestore. Вопросы по тегам, атрибутам, формам, коллекциям, документам и правилам безопасности. Режим полноэкрана с защитой от выхода, результаты сохраняются в Firebase и доступна история прохождений с устройства.">
+<title>Тест по HTML и Firebase</title>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-app-compat.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/firebase@10.12.2/firebase-firestore-compat.js"></script>
+<style>
+:root{--bg:#f4f6fb;--card:#fff;--text:#1d2233;--accent:#4f46e5;--muted:#6b7280;--line:#e3e6f0;color-scheme:light}
+@media (prefers-color-scheme: dark){:root:not([data-theme="light"]){--bg:#0f1220;--card:#1a1f33;--text:#e7eaf5;--accent:#818cf8;--muted:#9aa3bd;--line:#2a3050;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0f1220;--card:#1a1f33;--text:#e7eaf5;--accent:#818cf8;--muted:#9aa3bd;--line:#2a3050;color-scheme:dark}
+*{box-sizing:border-box}
+html,body{margin:0;min-height:100%}
+body{background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;padding:env(safe-area-inset-top,0px) 16px env(safe-area-inset-bottom,0px);display:flex;justify-content:center;align-items:flex-start;min-height:100vh}
+.wrap{width:100%;max-width:640px;margin-top:24px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:24px;box-shadow:0 4px 18px rgba(0,0,0,.05)}
+h1{font-size:1.5rem;margin:0 0 8px}
+h2{font-size:1.2rem;margin:0 0 16px;line-height:1.4}
+p{margin:0 0 12px;line-height:1.5}
+.muted{color:var(--muted);font-size:.9rem}
+.err{color:#dc2626;font-size:.9rem;min-height:1.2em}
+input[type=text]{width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--text);font-size:1rem;margin:8px 0 4px}
+.btn{display:inline-block;border:0;border-radius:10px;padding:12px 18px;font-size:1rem;cursor:pointer;background:var(--accent);color:#fff;margin:6px 6px 0 0}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent)}
+.btn.sel{background:var(--accent);color:#fff}
+.blocks{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0 4px}
+.opt{display:block;width:100%;text-align:left;padding:14px 16px;margin:0 0 10px;border:1px solid var(--line);border-radius:12px;background:var(--bg);color:var(--text);font-size:1rem;cursor:pointer}
+.opt:hover{border-color:var(--accent)}
+.bar{height:8px;background:var(--line);border-radius:6px;overflow:hidden;margin:14px 0 8px}
+.bar>div{height:100%;width:0;background:var(--accent);transition:width .3s}
+.row{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.score{font-size:2rem;font-weight:700;margin:8px 0}
+.hist-item{border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:10px;background:var(--bg)}
+.hist-top{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-weight:600}
+.hist-meta{color:var(--muted);font-size:.85rem;margin-top:4px}
+.hidden{display:none !important}
+#overlay{position:fixed;inset:0;background:rgba(10,12,22,.92);color:#fff;display:flex;align-items:center;justify-content:center;padding:24px;z-index:999}
+#overlay[hidden]{display:none !important}
+#overlay .box{max-width:420px;text-align:center}
+#overlay h2{color:#fff}
+#overlay .btn{background:#fff;color:#1d2233}
+</style>
+</head>
+<body>
+
+<div class="wrap">
+
+  <!-- Старт -->
+  <section id="start" class="card">
+    <h1>Тест по HTML и Firebase</h1>
+    <p>Время на тест: 10 минут. Тест проводится в полноэкранном режиме. Выход из полноэкрана, переход на другую вкладку или клавиша F11 сразу закрывают тест и фиксируются как списывание.</p>
+    <p class="muted">Ваши результаты сохраняются в базе данных Firebase.</p>
+    <input id="name" type="text" placeholder="Фамилия Имя Отчество" maxlength="80" autocomplete="name">
+    <div id="nameErr" class="err"></div>
+    <p class="muted" style="margin-top:12px">Выберите блок:</p>
+    <div class="blocks">
+      <button class="btn sel" data-block="html">HTML (20)</button>
+      <button class="btn" data-block="db">Firebase (20)</button>
+      <button class="btn" data-block="all">Оба блока (40)</button>
+    </div>
+    <div>
+      <button id="startBtn" class="btn">Начать тест</button>
+      <button id="histBtn" class="btn ghost">История прохождений</button>
+    </div>
+  </section>
+
+  <!-- Вопросы -->
+  <section id="quiz" class="card hidden">
+    <div class="row"><span id="progress" class="muted"></span><span id="timer" class="muted"></span><span id="viol" class="muted"></span></div>
+    <div class="bar"><div id="bar"></div></div>
+    <h2 id="qText"></h2>
+    <div id="opts"></div>
+  </section>
+
+  <!-- Результат -->
+  <section id="result" class="card hidden">
+    <h1>Тест завершён</h1>
+    <p id="resName" class="muted"></p>
+    <div id="resScore" class="score"></div>
+    <p id="resNote" class="muted"></p>
+    <p id="saveStatus" class="muted"></p>
+    <button id="histBtn2" class="btn ghost">История прохождений</button>
+    <button id="retryBtn" class="btn">Пройти снова</button>
+  </section>
+
+  <!-- История -->
+  <section id="history" class="card hidden">
+    <h1>История прохождений</h1>
+    <p class="muted">Все прохождения, выполненные с этого устройства.</p>
+    <p id="best" class="muted"></p>
+    <div id="histList"></div>
+    <button id="backStart" class="btn ghost">Назад</button>
+  </section>
+
+</div>
+
+<!-- Защитный оверлей -->
+<div id="overlay" hidden>
+  <div class="box">
+    <h2 id="overlayText">Вернитесь в полноэкранный режим</h2>
+    <button id="backFs" class="btn">Вернуться в полноэкран</button>
+  </div>
+</div>
+
+<script>
+// ===== Firebase =====
+const firebaseConfig = {
+  apiKey: "AIzaSyDwxW6rG5Rc2mdMCZ3555j_oMSK1oS2g-s",
+  authDomain: "mixfixbank1.firebaseapp.com",
+  databaseURL: "https://mixfixbank1-default-rtdb.firebaseio.com",
+  projectId: "mixfixbank1",
+  storageBucket: "mixfixbank1.firebasestorage.app",
+  messagingSenderId: "82594956649",
+  appId: "1:82594956649:web:bbd6d3b000c1f9001069f8",
+  measurementId: "G-7Y83HXGBXG"
+};
+firebase.initializeApp(firebaseConfig);
+const db = firebase.firestore();
+
+// ===== Вопросы: HTML =====
+const QHTML = [
+  {q:"Что означает аббревиатура HTML?", o:["HyperText Markup Language","High Text Machine Language","Home Tool Markup Language","Hyperlinks and Text Markup"], a:0},
+  {q:"Какая строка объявляет тип документа для HTML5?", o:["<html>","<!DOCTYPE html>","<meta charset=\"UTF-8\">","<head>"], a:1},
+  {q:"Какой элемент задаёт заголовок вкладки браузера?", o:["<h1>","<header>","<title>","<meta>"], a:2},
+  {q:"Какой тег является одиночным (без закрывающего тега)?", o:["<p>","<img>","<div>","<ul>"], a:1},
+  {q:"Какой атрибут задаёт уникальный идентификатор элемента?", o:["class","style","id","title"], a:2},
+  {q:"Какой тег создаёт самый крупный заголовок?", o:["<h6>","<head>","<h1>","<title>"], a:2},
+  {q:"Какой тег создаёт нумерованный список?", o:["<ul>","<ol>","<dl>","<li>"], a:1},
+  {q:"Что делает атрибут target=\"_blank\" у ссылки?", o:["Делает текст жирным","Открывает ссылку в новой вкладке","Скачивает файл","Открывает почтовый клиент"], a:1},
+  {q:"Какой атрибут нужен изображению для описания содержимого (доступность)?", o:["src","alt","width","href"], a:1},
+  {q:"Какой тег обозначает строку таблицы?", o:["<td>","<th>","<tr>","<tbody>"], a:2},
+  {q:"Какой type нужен полю формы для ввода пароля?", o:["text","password","hidden","secret"], a:1},
+  {q:"Какой семантический тег обозначает нижнюю часть страницы?", o:["<bottom>","<footer>","<end>","<foot>"], a:1},
+  {q:"Какой тег создаёт горизонтальную линию?", o:["<line>","<hr>","<br>","<separator>"], a:1},
+  {q:"Какой тег выделяет текст как отмеченный (маркером)?", o:["<highlight>","<mark>","<b>","<em>"], a:1},
+  {q:"Какой тег создаёт перенос строки внутри абзаца?", o:["<break>","<newline>","<br>","<lb>"], a:2},
+  {q:"Какой элемент задаёт подпись к изображению внутри <figure>?", o:["<caption>","<figcaption>","<legend>","<label>"], a:1},
+  {q:"Какой атрибут задаёт начальный номер нумерованного списка?", o:["begin","from","start","first"], a:2},
+  {q:"Какой атрибут задаёт встроенные стили элементу?", o:["css","style","class","font"], a:1},
+  {q:"Какой тег задаёт название (подпись) таблицы?", o:["<title>","<caption>","<thead>","<label>"], a:1},
+  {q:"Какой тег создаёт список определений (термин и описание)?", o:["<ul>","<dl>","<ol>","<list>"], a:1}
+];
+
+// ===== Вопросы: Firebase Firestore =====
+const QDB = [
+  {q:"Что такое Firebase?", o:["Язык программирования","Платформа Google для разработки приложений с готовым backend","Браузер","Операционная система"], a:1},
+  {q:"Чем Cloud Firestore отличается от Realtime Database?", o:["Firestore хранит данные в виде документов и коллекций, а Realtime Database в виде одного большого JSON-дерева","Firestore работает только офлайн","Realtime Database не поддерживает подписки","Разницы нет"], a:0},
+  {q:"Какой тип базы данных представляет Cloud Firestore?", o:["Реляционная (SQL)","Документная NoSQL","Графовая","Файловая"], a:1},
+  {q:"Как называется основная единица хранения данных в Firestore?", o:["Таблица","Строка","Документ","Схема"], a:2},
+  {q:"Как называется группа документов в Firestore?", o:["Папка","Коллекция","Таблица","Индекс"], a:1},
+  {q:"Какой код правильно получает ссылку на коллекцию users?", o:["db.get('users')","db.collection('users')","db.table('users')","db.find('users')"], a:1},
+  {q:"Какой метод добавляет документ с автоматически сгенерированным ID?", o:["set()","update()","add()","put()"], a:2},
+  {q:"Чем set() отличается от update()?", o:["set() создаёт или полностью перезаписывает документ, а update() меняет только указанные поля и требует, чтобы документ существовал","update() создаёт новый документ, а set() только читает данные","Разницы нет","set() работает только с коллекциями"], a:0},
+  {q:"Какой метод удаляет документ?", o:["remove()","erase()","delete()","drop()"], a:2},
+  {q:"Какой метод получает данные один раз, без подписки на изменения?", o:["onSnapshot()","get()","listen()","watch()"], a:1},
+  {q:"Что делает onSnapshot()?", o:["Удаляет данные","Подписывается на обновления и вызывает обработчик при каждом изменении в реальном времени","Создаёт резервную копию","Проверяет права доступа"], a:1},
+  {q:"Как сохранить время на сервере Firebase, а не время устройства?", o:["new Date()","Date.now()","firebase.firestore.FieldValue.serverTimestamp()","firebase.time()"], a:2},
+  {q:"Что делает where('score', '>', 50)?", o:["Сортирует документы по полю score","Фильтрует документы, у которых score больше 50","Удаляет документы с score ниже 50","Меняет значение score"], a:1},
+  {q:"Что делает orderBy('date', 'desc')?", o:["Сортирует результаты по полю date по убыванию","Сортирует по возрастанию","Удаляет поле date","Создаёт новое поле"], a:0},
+  {q:"Какой индекс обычно нужен, если запрос использует where по одному полю и orderBy по другому?", o:["Не нужен никакой","Составной (composite) индекс","Полнотекстовый индекс","Геоиндекс"], a:1},
+  {q:"Какой максимальный размер одного документа в Firestore?", o:["1 КиБ","1 МиБ","1 ГиБ","Без ограничений"], a:1},
+  {q:"Что такое подколлекция?", o:["Коллекция, вложенная в документ","Копия коллекции","Коллекция без документов","Индекс для поиска"], a:0},
+  {q:"Что такое правила безопасности Firestore (Security Rules)?", o:["Настройки интерфейса Firebase","Декларативные правила, которые определяют, кто может читать и писать данные","Список пользователей проекта","Ограничение количества запросов в минуту"], a:1},
+  {q:"Какое условие в правилах безопасности проверяет, что пользователь авторизован?", o:["request.auth != null","request.user == true","auth.logged","user.isLogin"], a:0},
+  {q:"Что даёт офлайн-режим (persistence) в Firestore?", o:["Возможность читать и записывать данные без интернета с синхронизацией при появлении связи","Запуск базы на компьютере пользователя без сервера","Отключение правил безопасности","Автоматическое удаление старых документов"], a:0}
+];
+
+// ===== Состояние =====
+const $ = id => document.getElementById(id);
+const SCREENS = ['start','quiz','result','history'];
+const MAX_VIOLATIONS = 3;
+const BLOCK_NAMES = {html:'HTML', db:'Firebase', all:'HTML + Firebase'};
+let block = 'html', Q = [];
+let name = '', idx = 0, score = 0;
+let testActive = false, violations = 0, overlayOn = false;
+
+function show(screen){ SCREENS.forEach(s => $(s).classList.toggle('hidden', s !== screen)); }
+
+function getDeviceId(){
+  try{
+    let id = localStorage.getItem('deviceId');
+    if(!id){ id = crypto.randomUUID(); localStorage.setItem('deviceId', id); }
+    return id;
+  }catch(e){
+    return 'dev-' + Math.random().toString(36).slice(2);
+  }
+}
+const deviceId = getDeviceId();
+
+// ===== Выбор блока =====
+document.querySelectorAll('[data-block]').forEach(btn => {
+  btn.onclick = () => {
+    block = btn.dataset.block;
+    document.querySelectorAll('[data-block]').forEach(b => b.classList.toggle('sel', b === btn));
+  };
+});
+
+// ===== Полноэкранный режим и защита =====
+async function enterFullscreen(){
+  try{ await document.documentElement.requestFullscreen(); return true; }
+  catch(e){ return false; }
+}
+function showOverlay(text){
+  if(overlayOn) return;
+  overlayOn = true;
+  $('overlayText').textContent = text;
+  $('overlay').hidden = false;
+}
+function hideOverlay(){
+  overlayOn = false;
+  $('overlay').hidden = true;
+}
+function registerViolation(reason){
+  if(!testActive) return;
+  violations++;
+  finishTest(true, `СПИСЫВАНИЕ: ${reason}. Тест закрыт.`, true);
+}
+
+document.addEventListener('fullscreenchange', () => {
+  if(testActive && !document.fullscreenElement) registerViolation('Вы вышли из полноэкранного режима');
+});
+document.addEventListener('visibilitychange', () => {
+  if(document.hidden) registerViolation('Вы переключились на другую вкладку или окно');
+});
+document.addEventListener('keydown', e => {
+  if(e.key === 'F11'){
+    e.preventDefault();
+    registerViolation('нажата клавиша F11');
+  }
+  if(testActive && (e.key === 'F12' || (e.ctrlKey && ['u','s','p','c','a'].includes(e.key.toLowerCase())))){
+    e.preventDefault();
+  }
+}, true);
+document.addEventListener('contextmenu', e => { if(testActive) e.preventDefault(); });
+
+$('backFs').onclick = async () => {
+  const ok = await enterFullscreen();
+  if(ok) hideOverlay();
+};
+
+// ===== Время и перемешивание =====
+const TIME_LIMIT = 10 * 60;
+let timerId = null, timeLeft = 0;
+function shuffle(arr){
+  const a = arr.slice();
+  for(let i = a.length - 1; i > 0; i--){
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+function updateTimer(){
+  const m = Math.floor(timeLeft / 60), s = timeLeft % 60;
+  $('timer').textContent = `Осталось: ${m}:${String(s).padStart(2, '0')}`;
+}
+
+// ===== Ход теста =====
+$('startBtn').onclick = async () => {
+  const words = $('name').value.trim().split(/\s+/);
+  const isWord = w => /^[А-Яа-яЁёA-Za-z-]{2,}$/.test(w);
+  if(words.length < 3 || !words.every(isWord)){
+    $('nameErr').textContent = 'Введите ФИО полностью: Фамилия Имя Отчество';
+    return;
+  }
+  name = words.join(' ');
+  $('nameErr').textContent = '';
+  Q = shuffle(block === 'html' ? QHTML : block === 'db' ? QDB : [...QHTML, ...QDB]);
+  idx = 0; score = 0; violations = 0;
+  $('viol').textContent = `Нарушений: 0 из ${MAX_VIOLATIONS}`;
+  testActive = true;
+  timeLeft = TIME_LIMIT;
+  updateTimer();
+  clearInterval(timerId);
+  timerId = setInterval(() => {
+    timeLeft--;
+    updateTimer();
+    if(timeLeft <= 0) finishTest(true, 'Время вышло: отведено 10 минут.');
+  }, 1000);
+  show('quiz');
+  renderQ();
+  // На телефонах полноэкран может быть недоступен: тогда тест идёт без него,
+  // а защита работает через переход на другую вкладку или окно.
+  await enterFullscreen();
+};
+
+function renderQ(){
+  const q = Q[idx];
+  $('progress').textContent = `Вопрос ${idx + 1} из ${Q.length}`;
+  $('bar').style.width = (idx / Q.length * 100) + '%';
+  $('qText').textContent = q.q;
+  const box = $('opts');
+  box.textContent = '';
+  q.o.forEach((text, i) => {
+    const b = document.createElement('button');
+    b.className = 'opt';
+    b.textContent = text;
+    b.onclick = () => answer(i);
+    box.appendChild(b);
+  });
+}
+
+function answer(i){
+  if(!testActive || overlayOn) return;
+  if(i === Q[idx].a) score++;
+  idx++;
+  if(idx < Q.length) renderQ();
+  else finishTest(false);
+}
+
+async function finishTest(forced, reason, cheating){
+  testActive = false;
+  clearInterval(timerId);
+  hideOverlay();
+  if(document.fullscreenElement){
+    try{ await document.exitFullscreen(); }catch(e){}
+  }
+  const total = Q.length;
+  const percent = Math.round(score / total * 100);
+  $('resName').textContent = `Участник: ${name} · блок: ${BLOCK_NAMES[block]}`;
+  $('resScore').textContent = `${score} из ${total} (${percent}%)`;
+  $('resNote').textContent = forced ? (reason || 'Тест завершён досрочно: превышено число нарушений режима.') : '';
+  show('result');
+
+  $('saveStatus').textContent = 'Сохранение результата...';
+  try{
+    await db.collection('results').add({
+      name, block, score, total, percent,
+      violations, cheating: !!cheating, deviceId,
+      date: firebase.firestore.FieldValue.serverTimestamp()
+    });
+    $('saveStatus').textContent = 'Результат сохранён в базе';
+  }catch(e){
+    $('saveStatus').textContent = 'Ошибка сохранения: ' + e.message;
+  }
+}
+
+$('retryBtn').onclick = () => { show('start'); };
+
+// ===== История по устройству =====
+function el(tag, cls, text){
+  const e = document.createElement(tag);
+  if(cls) e.className = cls;
+  e.textContent = text;
+  return e;
+}
+const timeOf = r => r.date ? r.date.toMillis() : Date.now();
+
+async function showHistory(){
+  show('history');
+  const list = $('histList');
+  list.textContent = 'Загрузка...';
+  $('best').textContent = '';
+  try{
+    const snap = await db.collection('results').where('deviceId', '==', deviceId).get();
+    const rows = snap.docs.map(d => d.data()).sort((a, b) => timeOf(b) - timeOf(a));
+    list.textContent = '';
+    if(!rows.length){
+      list.textContent = 'С этого устройства пока не было прохождений.';
+      return;
+    }
+    const best = Math.max(...rows.map(r => r.percent));
+    $('best').textContent = `Всего прохождений: ${rows.length}. Лучший результат: ${best}%`;
+    rows.forEach(r => {
+      const item = el('div', 'hist-item');
+      const top = el('div', 'hist-top');
+      top.appendChild(el('span', '', r.name));
+      top.appendChild(el('span', '', `${r.score} из ${r.total} (${r.percent}%)`));
+      item.appendChild(top);
+      const date = r.date ? r.date.toDate().toLocaleString('ru-RU') : 'только что';
+      let meta = `${BLOCK_NAMES[r.block] || 'HTML'} · ${date}`;
+      if(r.cheating) meta += ' · СПИСЫВАНИЕ';
+      item.appendChild(el('div', 'hist-meta', meta));
+      list.appendChild(item);
+    });
+  }catch(e){
+    list.textContent = 'Ошибка загрузки: ' + e.message;
+  }
+}
+
+$('histBtn').onclick = showHistory;
+$('histBtn2').onclick = showHistory;
+$('backStart').onclick = () => show('start');
+</script>
+</body>
+</html>
